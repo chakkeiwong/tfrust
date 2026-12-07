@@ -1,0 +1,108 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.91in,top=0.76in,bottom=0.82in,includefoot]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,booktabs,tabularx,array,xcolor,hyperref}
+\definecolor{ink}{HTML}{15374B}
+\definecolor{teal}{HTML}{006862}
+\definecolor{quiet}{HTML}{475961}
+\hypersetup{colorlinks=true,urlcolor=teal,linkcolor=teal,bookmarksnumbered=false,
+  pdftitle={Deploying Python analytics as native services and data-platform jobs}}
+\urlstyle{same}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt plus 1pt minus 1pt}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\arraystretch}{1.17}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\lead}[1]{{\large\sffamily\bfseries\color{ink}#1}\par}
+\newcommand{\chapterhead}[3]{\pdfbookmark[1]{#1}{#2}%
+  {\small\sffamily\color{teal}PRODUCT PROPOSAL\hfill DECEMBER 2026}\par
+  {\color{teal}\hrule height 0.75pt}\vspace{10pt}%
+  {\raggedright\LARGE\sffamily\bfseries\color{ink}#3\par}\vspace{4pt}}
+\newcommand{\source}[1]{\par{\footnotesize\color{quiet}#1}\par}
+\begin{document}
+
+\chapterhead{The deployment problem}{problem}{Deploying Python analytics as native services and data-platform jobs}
+A trading desk wants to use a calculation its researchers already trust. Its application runs Python, but its production team cannot deploy and maintain the researchers' Python packages. The application currently loads neither TensorFlow nor PyTorch. One proposed calculation passes a GPU tensor from a TensorFlow stage to a PyTorch stage. The desk wants to upgrade either stage independently of the application and of the other framework. An earlier attempt to split the work across processes was too slow. The team has yet to locate the delay. \href{https://poe.com/s/f39bwK53WtqZspv87A1r}{Original engineering discussion.}
+
+The same conflict arises in a different form when a data engineer wants a nightly Databricks job to call the calculation, or a Snowflake analyst wants to invoke it from SQL. The researcher can demonstrate the answer in a notebook. The operator needs a package that can start on the approved compute, keep observations in the right order, survive a retry, and produce the same answer after a library upgrade. Rebuilding those guarantees independently for every caller makes even a small analytic expensive to own.
+
+\lead{What the platform team would buy}
+We propose a migration toolkit and a supported native worker. An analytics maintainer selects a Python entry point and records its behavior on representative inputs. For a library of preprocessing, inference or finance routines, the toolkit packages a Rust API with explicit inputs and outputs. When a fixed graph captures the required behavior, it can ship the graph with a private native runtime. It delivers a callable interface, reference cases that run on both sides, and a release the platform team can roll back. A trading application can load a thin binding. A Databricks job or Snowflake service can feed the same calculation batches of observations. Python remains available on the research and build machines. The delivered calculation runs without installing Python packages at its destination.
+
+\lead{A bounded first purchase}
+Sponsor one model, one production caller, and one destination. The analytics lead supplies reference results and decides what constitutes a material numerical difference. The platform owner supplies a representative workload, the operating restrictions, and the current cost or latency baseline. A first sale would be a fixed-scope port and adapter. Ongoing support would cover pinned builds, compatibility checks on upgrades, and regression tests. The pilot gives the buyer a concrete basis for deciding whether a second model or destination merits the expense.
+
+\newpage
+\chapterhead{What must survive the port}{calculation}{What must survive the port}
+For a Kalman filter, an observation has a date as well as a value. The local BayesFilter implementation predicts the next state \emph{before} applying the first observation. At a missing date it advances the state and adds zero to the measurement log likelihood. Dropping the row would change every subsequent prediction. A port can return finite, plausible numbers while computing the likelihood of a different time series.
+
+Hamiltonian Monte Carlo (HMC) uses that likelihood for a second purpose. In the prototype, the unknowns are the transition and observation offsets. Their log posterior is the filter log likelihood plus the log density of independent standard-normal priors. A leapfrog proposal uses the gradient of this joint log density. The Metropolis decision also uses the change in kinetic energy. Comparing only the retained state could hide a wrong proposal whenever both implementations reject. The test therefore gives Rust the same initial momentum and acceptance draw as TensorFlow Probability (TFP), then compares the proposed state, final momentum, gradient, log acceptance ratio and decision.
+
+\lead{What has run locally}
+{\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.24\linewidth}Y@{}}
+\toprule
+Implementation & Result and scope\\
+\midrule
+Standalone Rust & Four scalar filter cases and three TFP transitions passed at relative and absolute tolerances of \(10^{-10}\). The largest absolute difference was \(7.28\times10^{-12}\). The tests include missing dates and accepted and rejected proposals.\\
+Private TensorFlow & A C executable ran one exported BayesFilter likelihood graph at two input lengths. A separate Rust binding check loaded a small SavedModel and reproduced four matrix entries.\\
+Other native runtimes & The same matrix calculation converted with \texttt{tf2onnx} and ran through Python and Rust ONNX Runtime. Rust's \texttt{tch} binding evaluated a sum of squares and its gradient using LibTorch.\\
+\bottomrule
+\end{tabularx}}
+\source{Reproduction records in the project: \texttt{docs/plans/first-port-result.md}, \texttt{fixtures/first-port.json}, and \texttt{docs/tool-installation.md}.}
+
+\lead{Choosing the deliverable}
+A caller that supplies its own target density and gradient needs a Rust API for HMC. A caller that evaluates a fixed model may need only an exported signature. A maintainer can use Depyler for a typed scalar routine, or a coding assistant for a deliberate rewrite, then run the same reference cases. Locally, Depyler's scalar output compiled and ran. Its output for a TensorFlow matrix-vector call failed to compile. A wider Kalman port would need tests for multivariate states and parameters that change the covariance. A claim about posterior sampling would also need chain-level scientific validation.
+
+\newpage
+\chapterhead{Trading and online services}{trading}{Trading and other online decision services}
+Suppose a market-data event starts the TensorFlow stage, which hands a device-resident tensor to PyTorch. The application owner needs the result before the decision deadline. A faster matrix multiplication helps only for the portion of the request spent multiplying matrices. A queue before the worker, a blocking export, or sending a GPU tensor through host memory can consume the same deadline. The conversation supplied neither a trace nor payload sizes for the earlier slow implementation.
+
+\lead{One request, three implementation choices}
+A small Rust function can run inside the application or its existing worker. With no framework dependency, deploying it can be as simple as shipping the versioned library. An exported model can instead run in a private native worker. Keeping compatible frameworks in one worker permits in-process tensor exchange through DLPack, while coupling their native library versions for that worker release. Two workers give TensorFlow and LibTorch separate loaders and upgrade schedules. The driver and GPU are still shared, and each crossing adds scheduling and synchronization work. The original trading requirement favors separate workers when both frameworks are needed. A trace determines whether they can meet the deadline.
+
+In a two-worker design, the application would start persistent workers, load each model, and issue a warm-up request before declaring readiness. A local socket would carry request IDs and completion messages. For a large GPU tensor, a bounded pool of exportable device allocations could be mapped at startup. The producer would copy into an available slot if its allocator requires it, then signal completion. The consumer would wait, read or copy the tensor, and signal release. Each reuse needs a generation number. A worker restart must invalidate outstanding generations and fail requests whose results are uncertain. A driver handle alone supplies none of those application semantics.
+
+On the development GPU, TensorFlow and PyTorch shared a buffer in one process through DLPack. With explicit synchronization, the round trip returned the expected value. Across processes, a CUDA virtual-memory allocation and a file descriptor passed over a Unix socket let both workers observe each other's writes. Legacy CUDA IPC import returned \texttt{CUDA\_ERROR\_INVALID\_HANDLE} twice on WSL2. These tests used a three-element tensor and a two-word allocation respectively. The trading deployment also rules out machine-wide library changes and a service such as NVIDIA MPS. A deployable worker must carry or locate its own supported libraries.\par
+
+\lead{Acceptance at the desk}
+Replay the same arrival trace through the existing path and the candidate. Record arrival-to-response p99 and p99.9, deadline misses and failed or dropped requests at the agreed load. Use per-stage timestamps to explain the request distribution. Include cold startup, a worker crash with a live slot, and rollback to the previous model. On a deadline or device failure, exercise the caller's explicit error policy. The desk must be able to see when a request took a slower path.
+
+\newpage
+\chapterhead{Databricks and Snowflake}{platforms}{Databricks and Snowflake}
+\lead{Preserving each series on Databricks}
+For a nightly job, the natural input is a table keyed by series and observation time. On AWS Databricks, one pilot route is a Java or Scala JAR task on dedicated classic compute with an approved custom image. The JAR groups by series and sorts by time with a stable tie-breaker. A partition can contain several series. For each series the adapter sends ordered observations to the packaged Rust worker and associates each result with its original key. A series that exceeds the batch limit needs an explicit starting state for each successive chunk. Parallelism is available across independent series.
+
+An executor may retry a partition after it has produced output. The proposed job writes results by run, model version and observation key, then publishes the completed run once. Re-executing a partition must reproduce the same keys and values. The pilot should include a heavily skewed series, an interrupted executor and a repeated partition. Measure complete-job time, rows per second, failed attempts and compute cost per published run. The workspace administrator must qualify the JAR, image and runtime together. Databricks documents JAR tasks and custom images for particular compute types. Its serverless limitations exclude Databricks Container Services. \href{https://docs.databricks.com/aws/en/jobs/tasks/jar}{JAR tasks}, \href{https://docs.databricks.com/aws/en/compute/custom-containers}{custom containers}, \href{https://docs.databricks.com/aws/en/compute/serverless/limitations}{serverless limitations}.
+
+\lead{Defining one SQL input on Snowflake}
+Snowpark Container Services can run a native HTTP service in a customer compute pool. A service function created with \texttt{CREATE FUNCTION} routes SQL arguments to its endpoint. Snowflake sends batches containing indexed rows and expects a corresponding indexed result for each row. The row index identifies a position within the batch. A filter keyed only by that index would borrow state from unrelated series whenever Snowflake changes a batch boundary.
+
+For the pilot, one SQL input row would hold a series ID, model version, and an explicitly ordered array of dated observations. The service would return one result for that series at the same input index. A missing observation must remain distinguishable from an invalid SQL argument. For very long histories, a Snowpark Container Services job reading ordered input and writing versioned results is a second design. The service-function design suits series that fit comfortably in one SQL argument.
+
+The account owner supplies the image repository, endpoint role grants, compute pool and query warehouse. Set a maximum batch size, a timeout and a retry policy, then repeat the same query across batch boundaries and service restarts. Verify row correspondence, null semantics and equal results on replay. Compare query completion time, concurrent workloads and warehouse plus pool cost, including idle capacity. Account and region qualification are part of the pilot. \href{https://docs.snowflake.com/en/developer-guide/snowpark-container-services/working-with-services#service-functions-using-a-service-from-an-sql-query}{Service-function protocol}, \href{https://docs.snowflake.com/en/sql-reference/sql/create-function-spcs}{SQL parameters}, \href{https://docs.snowflake.com/en/developer-guide/snowpark-container-services/working-with-compute-pool}{compute pools}, \href{https://docs.snowflake.com/en/sql-reference/sql/execute-job-service}{job services}.
+
+\newpage
+\chapterhead{Pilot, ownership and economics}{pilot}{Pilot, ownership and economics}
+The sponsor chooses one production call and one destination. A suitable first calculation already has a maintainer, reproducible reference results, and a caller that can supply representative data. If the desk uses the filter online and HMC only for overnight calibration, those are two different workloads. The sponsor should buy the port for the call whose deployment or maintenance cost it needs to change.
+
+\lead{What the pilot delivers}
+{\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.22\linewidth}YY@{}}
+\toprule
+Stage & Deliverable & Evidence for the buyer\\
+\midrule
+Scope and baseline & One named function, a source revision, an input schema and an end-to-end trace or job record. & The model owner agrees on dtype, timing, missing data, error behavior, and any random draws that must replay. The operator sets limits before seeing candidate results.\\
+Port and package & A reviewable native implementation or graph, private dependencies, a build manifest, and reference cases. & Both implementations pass per-field tolerances and discrete decisions. A clean target image starts the worker and exercises malformed input and shutdown.\\
+Deploy and compare & One adapter, a controlled release, a recovery test and a rollback procedure. & The customer's baseline and candidate process the same workload at comparable concurrency and capacity. Failures and retries count in the result.\\
+\bottomrule
+\end{tabularx}}
+
+\lead{Who owns the release}
+The analytics maintainer signs off on the numerical behavior and versions the cases alongside the original Python code. The product team owns the native package, its dependency inventory, and regression results when the source or a runtime changes. The platform team owns workload identity, data access, resource limits, monitoring and rollback. Performance acceptance uses the unit the operator is accountable for: a request completed before its deadline, a published Databricks run, or a completed Snowflake query.
+
+\lead{How the sponsor decides}
+Measure compute charges, idle capacity, storage and transfer charges over the same observation window. Divide by completed, correct workloads. Report the allocated implementation and support effort separately so the sponsor can calculate whether any recurring savings recover the migration cost. Use repeated runs for batch and SQL variation and enough online arrivals to estimate p99 and p99.9. Record uncertainty and count missed deadlines. A faster successful subset could otherwise conceal more failed work.
+
+Fund the next release when the agreed cases pass, recovery and rollback work, and the measured service level and ownership cost meet the buyer's thresholds. A mismatch on a reference case calls for a numerical repair. Repeated writes on a retry call for an adapter repair. Excess device-transfer time calls for another look at the process boundary. The local prototype supplies executable references for these decisions. Production traces, customer economics, and managed-platform deployments are pilot deliverables.
+\end{document}

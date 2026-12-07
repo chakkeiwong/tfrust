@@ -1,0 +1,386 @@
+{
+  "source": {
+    "tensorflow": "2.20.0-dev0+selfbuilt",
+    "tfp": "0.25.0",
+    "bayesfilter_commit": "bc522f9bae47a45fa8a9778348e0d2257730fd97",
+    "file_sha256": {
+      "kalman_tf.py": "ae18a25c86bb029a187fd42423737f326fafcf40b5d6d9a39c74915d16dfb364",
+      "hmc.py": "14815d9f04a5f8249b5a804dfb088ac0838c9b4e123dda45f5b12876fc50bb70",
+      "metropolis_hastings.py": "78cf5db5c0457adcd96d050c566a8414dcbecb59e0f5ffe76c0d434d502fa53d"
+    },
+    "device": "CPU (GPU intentionally hidden)",
+    "seed": [
+      29,
+      71
+    ],
+    "dtype": "float64"
+  },
+  "cases": [
+    {
+      "name": "dense",
+      "request": {
+        "v": 1,
+        "op": "kalman",
+        "offsets": [
+          0.12,
+          -0.18
+        ],
+        "model": {
+          "initial_mean": 0.35,
+          "initial_variance": 0.45,
+          "transition": -0.65,
+          "process_variance": 0.09,
+          "loading": 1.3,
+          "observation_variance": 0.22,
+          "jitter": 0.015
+        },
+        "observations": [
+          0.4,
+          -0.8,
+          0.1,
+          0.7,
+          -0.25
+        ]
+      },
+      "expected": {
+        "log_likelihood": -4.504531438779469,
+        "gradient": [
+          1.9949328497084136,
+          1.7461113133839965
+        ],
+        "filtered_mean": [
+          0.26249124361026177,
+          -0.2559920878363049,
+          0.25375247032049675,
+          0.2849158510658899,
+          -0.06001317959723733
+        ],
+        "filtered_variance": [
+          0.09292536644498517,
+          0.06698921160455627,
+          0.06392078106171609,
+          0.06354039086064457,
+          0.06349296575935551
+        ]
+      }
+    },
+    {
+      "name": "gaps",
+      "request": {
+        "v": 1,
+        "op": "kalman",
+        "offsets": [
+          0.12,
+          -0.18
+        ],
+        "model": {
+          "initial_mean": 0.35,
+          "initial_variance": 0.45,
+          "transition": -0.65,
+          "process_variance": 0.09,
+          "loading": 1.3,
+          "observation_variance": 0.22,
+          "jitter": 0.015
+        },
+        "observations": [
+          null,
+          -0.8,
+          null,
+          0.7,
+          -0.25
+        ]
+      },
+      "expected": {
+        "log_likelihood": -3.277305139553692,
+        "gradient": [
+          0.49314524678362714,
+          0.1408523863623139
+        ],
+        "filtered_mean": [
+          -0.10749999999999998,
+          -0.21002951497025982,
+          0.25651918473066887,
+          0.32004405481385845,
+          -0.07221025890266636
+        ],
+        "filtered_variance": [
+          0.28012500000000007,
+          0.08339559785117301,
+          0.1252346400921206,
+          0.07047802303862694,
+          0.06434865606584991
+        ]
+      }
+    },
+    {
+      "name": "all_missing",
+      "request": {
+        "v": 1,
+        "op": "kalman",
+        "offsets": [
+          0.12,
+          -0.18
+        ],
+        "model": {
+          "initial_mean": 0.35,
+          "initial_variance": 0.45,
+          "transition": -0.65,
+          "process_variance": 0.09,
+          "loading": 1.3,
+          "observation_variance": 0.22,
+          "jitter": 0.015
+        },
+        "observations": [
+          null,
+          null,
+          null
+        ]
+      },
+      "expected": {
+        "log_likelihood": 0.0,
+        "gradient": [
+          0.0,
+          0.0
+        ],
+        "filtered_mean": [
+          -0.10749999999999998,
+          0.189875,
+          -0.003418749999999998
+        ],
+        "filtered_variance": [
+          0.28012500000000007,
+          0.20835281250000004,
+          0.17802906328125
+        ]
+      }
+    },
+    {
+      "name": "noiseless_observation",
+      "request": {
+        "v": 1,
+        "op": "kalman",
+        "offsets": [
+          0.12,
+          -0.18
+        ],
+        "model": {
+          "initial_mean": 0.35,
+          "initial_variance": 0.45,
+          "transition": -0.65,
+          "process_variance": 0.0,
+          "loading": -1.7,
+          "observation_variance": 0.0,
+          "jitter": 0.0
+        },
+        "observations": [
+          0.3
+        ]
+      },
+      "expected": {
+        "log_likelihood": -0.6999338360761863,
+        "gradient": [
+          -0.9196735893568472,
+          0.5409844643275572
+        ],
+        "filtered_mean": [
+          -0.2823529411764706
+        ],
+        "filtered_variance": [
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "hmc_small_step",
+      "request": {
+        "v": 1,
+        "op": "hmc",
+        "model": {
+          "initial_mean": 0.35,
+          "initial_variance": 0.45,
+          "transition": -0.65,
+          "process_variance": 0.09,
+          "loading": 1.3,
+          "observation_variance": 0.22,
+          "jitter": 0.015
+        },
+        "observations": [
+          null,
+          -0.8,
+          null,
+          0.7,
+          -0.25
+        ],
+        "state": [
+          0.12,
+          -0.18
+        ],
+        "draws": {
+          "momentum": [
+            -0.22427052719115287,
+            -0.8883711306141928
+          ],
+          "uniform": 0.15038397604993614
+        },
+        "step_size": 0.12,
+        "steps": 4
+      },
+      "expected": {
+        "proposal": [
+          0.13737297820940692,
+          -0.4437589810126645
+        ],
+        "final_momentum": [
+          0.4178525523754464,
+          -0.013038762910852236
+        ],
+        "proposal_log_prob": -3.648490359276536,
+        "proposal_gradient": [
+          1.673650789745947,
+          2.4511077553562806
+        ],
+        "log_accept_ratio": -0.015420334617636033,
+        "accepted": true,
+        "state": [
+          0.13737297820940692,
+          -0.4437589810126645
+        ],
+        "draws": {
+          "momentum": [
+            -0.22427052719115287,
+            -0.8883711306141928
+          ],
+          "uniform": 0.15038397604993614
+        }
+      }
+    },
+    {
+      "name": "hmc_rejection",
+      "request": {
+        "v": 1,
+        "op": "hmc",
+        "model": {
+          "initial_mean": 0.35,
+          "initial_variance": 0.45,
+          "transition": -0.65,
+          "process_variance": 0.09,
+          "loading": 1.3,
+          "observation_variance": 0.22,
+          "jitter": 0.015
+        },
+        "observations": [
+          null,
+          -0.8,
+          null,
+          0.7,
+          -0.25
+        ],
+        "state": [
+          0.12,
+          -0.18
+        ],
+        "draws": {
+          "momentum": [
+            -0.22427052719115287,
+            -0.8883711306141928
+          ],
+          "uniform": 0.15038397604993614
+        },
+        "step_size": 0.55,
+        "steps": 3
+      },
+      "expected": {
+        "proposal": [
+          0.0046431336922275745,
+          -1.1197108404072864
+        ],
+        "final_momentum": [
+          -0.007729615669479051,
+          -0.08523750547750097
+        ],
+        "proposal_log_prob": -7.965551388660152,
+        "proposal_gradient": [
+          5.868501449179606,
+          8.841195474056924
+        ],
+        "log_accept_ratio": -4.248758571218004,
+        "accepted": false,
+        "state": [
+          0.12,
+          -0.18
+        ],
+        "draws": {
+          "momentum": [
+            -0.22427052719115287,
+            -0.8883711306141928
+          ],
+          "uniform": 0.15038397604993614
+        }
+      }
+    },
+    {
+      "name": "hmc_large_step",
+      "request": {
+        "v": 1,
+        "op": "hmc",
+        "model": {
+          "initial_mean": 0.35,
+          "initial_variance": 0.45,
+          "transition": -0.65,
+          "process_variance": 0.09,
+          "loading": 1.3,
+          "observation_variance": 0.22,
+          "jitter": 0.015
+        },
+        "observations": [
+          null,
+          -0.8,
+          null,
+          0.7,
+          -0.25
+        ],
+        "state": [
+          0.12,
+          -0.18
+        ],
+        "draws": {
+          "momentum": [
+            -0.22427052719115287,
+            -0.8883711306141928
+          ],
+          "uniform": 0.15038397604993614
+        },
+        "step_size": 0.95,
+        "steps": 3
+      },
+      "expected": {
+        "proposal": [
+          -29.407129636285475,
+          -41.738019595970236
+        ],
+        "final_momentum": [
+          136.99991538224273,
+          191.66236261120238
+        ],
+        "proposal_log_prob": -15863.938135716782,
+        "proposal_gradient": [
+          362.1803532370818,
+          505.3844462696497
+        ],
+        "log_accept_ratio": -43611.93670853454,
+        "accepted": false,
+        "state": [
+          0.12,
+          -0.18
+        ],
+        "draws": {
+          "momentum": [
+            -0.22427052719115287,
+            -0.8883711306141928
+          ],
+          "uniform": 0.15038397604993614
+        }
+      }
+    }
+  ]
+}

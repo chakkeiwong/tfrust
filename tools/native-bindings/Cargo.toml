@@ -1,0 +1,28 @@
+[package]
+name = "tfrust-binding-checks"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+ort = { version = "=2.0.0-rc.15", optional = true, default-features = false, features = ["std", "load-dynamic", "api-31"] }
+tensorflow = { version = "=0.21.0", optional = true, default-features = false, features = ["tensorflow_runtime_linking"] }
+tch = { version = "=0.24.0", optional = true }
+
+[[bin]]
+name = "check-ort"
+path = "ort.rs"
+required-features = ["ort"]
+
+[[bin]]
+name = "check-tensorflow"
+path = "tensorflow.rs"
+required-features = ["tensorflow"]
+
+[[bin]]
+name = "check-tch"
+path = "tch.rs"
+required-features = ["tch"]
+
+[profile.dev]
+debug = 0
